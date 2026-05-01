@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Azure ML
+outputs/
+logs/
+azureml-logs/
+
+# Data (too large for GitHub)
+data/raw/*.csv
+
+# Secrets
+.env
+*.pem
+config/config.py
