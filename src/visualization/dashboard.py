@@ -41,18 +41,14 @@ def train_models(df):
         X, y, test_size=0.2, random_state=42, stratify=y
     )
     
-    # OPTIMIZED MODEL: More trees, deeper, lower threshold
     model = RandomForestClassifier(n_estimators=200, max_depth=20, random_state=42)
     model.fit(X_train, y_train)
     
-    # Baseline predictions (50% threshold)
     y_pred_baseline = model.predict(X_test)
     
-    # Optimized predictions (20% threshold)
     y_proba = model.predict_proba(X_test)[:, 1]
     y_pred_optimized = (y_proba >= 0.20).astype(int)
     
-    # Baseline metrics
     baseline_metrics = {
         'accuracy': accuracy_score(y_test, y_pred_baseline),
         'precision': precision_score(y_test, y_pred_baseline, zero_division=0),
@@ -61,7 +57,6 @@ def train_models(df):
         'caught': confusion_matrix(y_test, y_pred_baseline)[1][1]
     }
     
-    # Optimized metrics
     optimized_metrics = {
         'accuracy': accuracy_score(y_test, y_pred_optimized),
         'precision': precision_score(y_test, y_pred_optimized, zero_division=0),
@@ -70,13 +65,11 @@ def train_models(df):
         'caught': confusion_matrix(y_test, y_pred_optimized)[1][1]
     }
     
-    # Feature importance
     importance_df = pd.DataFrame({
         'feature': feature_names,
         'importance': model.feature_importances_
     }).sort_values('importance', ascending=False)
     
-    # Confusion matrices
     cm_baseline = confusion_matrix(y_test, y_pred_baseline)
     cm_optimized = confusion_matrix(y_test, y_pred_optimized)
     
@@ -93,7 +86,7 @@ st.title("👥 TalentRetain ML Platform")
 st.markdown("### Employee Attrition Prediction Dashboard")
 st.markdown("---")
 
-# Model comparison toggle
+# Model toggle
 st.subheader("🔄 Model Comparison")
 model_choice = st.radio(
     "Select Model Version:",
@@ -123,22 +116,24 @@ col1.metric("Total Employees", f"{total_employees:,}")
 col2.metric("Attrition Rate", f"{attrition_rate:.1f}%")
 col3.metric("Model Accuracy", f"{metrics['accuracy']*100:.1f}%")
 col4.metric("Precision", f"{metrics['precision']*100:.1f}%")
-col5.metric(
-    "Recall", 
-    f"{metrics['recall']*100:.1f}%",
-    delta=f"+{(optimized_metrics['recall']-baseline_metrics['recall'])*100:.0f}% vs baseline" if model_choice == "Optimized (20% threshold)" else None
-)
+col5.metric("Recall", f"{metrics['recall']*100:.1f}%")
 
 st.markdown("---")
 
 # Improvement callout
 if model_choice == "Optimized (20% threshold)":
-    st.success(f"""
-    🎯 **Model Improvement Summary**
-    - Recall improved from {baseline_metrics['recall']*100:.1f}% to {optimized_metrics['recall']*100:.1f}%
-    - Now catching **{optimized_metrics['caught']}** out of **{total_leavers}** employees who leave (was {baseline_metrics['caught']})
-    - **{optimized_metrics['caught'] - baseline_metrics['caught']} more at-risk employees** identified!
-    """)
+    recall_before = baseline_metrics['recall']*100
+    recall_after = optimized_metrics['recall']*100
+    caught_before = baseline_metrics['caught']
+    caught_after = optimized_metrics['caught']
+    extra_caught = caught_after - caught_before
+    
+    st.success(
+        f"🎯 **Model Improvement Summary** | "
+        f"Recall: {recall_before:.1f}% → {recall_after:.1f}% | "
+        f"Catching {caught_after} of {total_leavers} leavers (was {caught_before}) | "
+        f"**+{extra_caught} more identified!**"
+    )
 
 # Row 1: Charts
 col1, col2 = st.columns(2)
@@ -179,7 +174,7 @@ with col2:
     fig.update_layout(height=400)
     st.plotly_chart(fig, use_container_width=True)
 
-# Row 3: Before/After Comparison
+# Row 3: Comparison Chart
 st.markdown("---")
 st.subheader("📈 Model Performance Comparison")
 
@@ -219,4 +214,47 @@ with col3:
 
 filtered_df = df.copy()
 if dept_filter != 'All':
-    filtered_df = filtered_df[filter
+    filtered_df = filtered_df[filtered_df['Department'] == dept_filter]
+if job_filter != 'All':
+    filtered_df = filtered_df[filtered_df['JobRole'] == job_filter]
+if overtime_filter != 'All':
+    filtered_df = filtered_df[filtered_df['OverTime'] == overtime_filter]
+
+col1, col2, col3 = st.columns(3)
+filtered_attrition = len(filtered_df[filtered_df['Attrition'] == 'Yes']) / len(filtered_df) * 100 if len(filtered_df) > 0 else 0
+col1.metric("Filtered Employees", len(filtered_df))
+col2.metric("Filtered Attrition Rate", f"{filtered_attrition:.1f}%")
+col3.metric("Avg Monthly Income", f"${filtered_df['MonthlyIncome'].mean():,.0f}")
+
+# Business Impact
+st.markdown("---")
+st.subheader("💰 Business Impact")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.markdown("**Cost Assumptions:**")
+    st.markdown("- Average replacement cost: **$50,000** per employee")
+    st.markdown("- Based on recruiting, training, and lost productivity")
+
+with col2:
+    baseline_missed = total_leavers - baseline_metrics['caught']
+    optimized_missed = total_leavers - optimized_metrics['caught']
+    baseline_cost = baseline_missed * 50000
+    optimized_cost = optimized_missed * 50000
+    savings = baseline_cost - optimized_cost
+    
+    st.markdown("**Annual Savings with Optimized Model:**")
+    st.markdown(f"- Baseline misses: **{baseline_missed}** employees → **${baseline_cost:,}** lost")
+    st.markdown(f"- Optimized misses: **{optimized_missed}** employees → **${optimized_cost:,}** lost")
+    st.markdown(f"- **Potential savings: ${savings:,}** 🎉")
+
+# Footer
+st.markdown("---")
+st.markdown(
+    "<div style='text-align: center; color: gray;'>"
+    "<p>Built with ❤️ using Azure ML SDK v2 | Streamlit | Plotly</p>"
+    "<p>TalentRetain ML Platform - Zalak Patel</p>"
+    "</div>",
+    unsafe_allow_html=True
+)
