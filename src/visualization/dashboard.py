@@ -1,5 +1,5 @@
 """
-Interactive Streamlit Dashboard - OPTIMIZED MODEL
+Interactive Streamlit Dashboard - OPTIMIZED MODEL with Predictions
 """
 import streamlit as st
 import pandas as pd
@@ -45,7 +45,6 @@ def train_models(df):
     model.fit(X_train, y_train)
     
     y_pred_baseline = model.predict(X_test)
-    
     y_proba = model.predict_proba(X_test)[:, 1]
     y_pred_optimized = (y_proba >= 0.20).astype(int)
     
@@ -72,7 +71,6 @@ def train_models(df):
     
     cm_baseline = confusion_matrix(y_test, y_pred_baseline)
     cm_optimized = confusion_matrix(y_test, y_pred_optimized)
-    
     total_leavers = sum(y_test == 1)
     
     return model, baseline_metrics, optimized_metrics, importance_df, cm_baseline, cm_optimized, total_leavers
@@ -107,7 +105,6 @@ st.markdown("---")
 
 # Key metrics
 col1, col2, col3, col4, col5 = st.columns(5)
-
 total_employees = len(df)
 attrition_count = len(df[df['Attrition'] == 'Yes'])
 attrition_rate = attrition_count / total_employees * 100
@@ -122,20 +119,13 @@ st.markdown("---")
 
 # Improvement callout
 if model_choice == "Optimized (20% threshold)":
-    recall_before = baseline_metrics['recall']*100
-    recall_after = optimized_metrics['recall']*100
-    caught_before = baseline_metrics['caught']
-    caught_after = optimized_metrics['caught']
-    extra_caught = caught_after - caught_before
-    
+    extra = optimized_metrics['caught'] - baseline_metrics['caught']
     st.success(
-        f"🎯 **Model Improvement Summary** | "
-        f"Recall: {recall_before:.1f}% → {recall_after:.1f}% | "
-        f"Catching {caught_after} of {total_leavers} leavers (was {caught_before}) | "
-        f"**+{extra_caught} more identified!**"
+        f"🎯 Recall: {baseline_metrics['recall']*100:.1f}% → {optimized_metrics['recall']*100:.1f}% | "
+        f"Catching {optimized_metrics['caught']} of {total_leavers} leavers | +{extra} more identified!"
     )
 
-# Row 1: Charts
+# Charts Row 1
 col1, col2 = st.columns(2)
 
 with col1:
@@ -155,7 +145,7 @@ with col2:
     fig.update_layout(height=350)
     st.plotly_chart(fig, use_container_width=True)
 
-# Row 2: Feature Importance & Confusion Matrix
+# Charts Row 2
 col1, col2 = st.columns(2)
 
 with col1:
@@ -167,94 +157,106 @@ with col1:
     st.plotly_chart(fig, use_container_width=True)
 
 with col2:
-    st.subheader(f"🔍 Model Predictions (Threshold: {threshold_text})")
+    st.subheader(f"🔍 Predictions (Threshold: {threshold_text})")
     fig = px.imshow(cm, labels=dict(x="Predicted", y="Actual", color="Count"),
                     x=['Stayed', 'Left'], y=['Stayed', 'Left'],
                     color_continuous_scale='Blues', text_auto=True)
     fig.update_layout(height=400)
     st.plotly_chart(fig, use_container_width=True)
 
-# Row 3: Comparison Chart
+# Comparison Chart
 st.markdown("---")
 st.subheader("📈 Model Performance Comparison")
 
 comparison_data = pd.DataFrame({
     'Metric': ['Accuracy', 'Precision', 'Recall', 'F1 Score'],
-    'Baseline (50%)': [
-        baseline_metrics['accuracy']*100,
-        baseline_metrics['precision']*100,
-        baseline_metrics['recall']*100,
-        baseline_metrics['f1']*100
-    ],
-    'Optimized (20%)': [
-        optimized_metrics['accuracy']*100,
-        optimized_metrics['precision']*100,
-        optimized_metrics['recall']*100,
-        optimized_metrics['f1']*100
-    ]
+    'Baseline': [baseline_metrics['accuracy']*100, baseline_metrics['precision']*100, 
+                 baseline_metrics['recall']*100, baseline_metrics['f1']*100],
+    'Optimized': [optimized_metrics['accuracy']*100, optimized_metrics['precision']*100,
+                  optimized_metrics['recall']*100, optimized_metrics['f1']*100]
 })
 
 fig = go.Figure()
-fig.add_trace(go.Bar(name='Baseline (50%)', x=comparison_data['Metric'], y=comparison_data['Baseline (50%)'], marker_color='#95a5a6'))
-fig.add_trace(go.Bar(name='Optimized (20%)', x=comparison_data['Metric'], y=comparison_data['Optimized (20%)'], marker_color='#3498db'))
+fig.add_trace(go.Bar(name='Baseline (50%)', x=comparison_data['Metric'], y=comparison_data['Baseline'], marker_color='#95a5a6'))
+fig.add_trace(go.Bar(name='Optimized (20%)', x=comparison_data['Metric'], y=comparison_data['Optimized'], marker_color='#3498db'))
 fig.update_layout(barmode='group', height=400, yaxis_title='Percentage (%)')
 st.plotly_chart(fig, use_container_width=True)
 
-# Filters
+# ==================== PREDICTION SECTION ====================
 st.markdown("---")
-st.subheader("🔎 Explore Data by Filters")
+st.subheader("🔮 Predict Employee Attrition Risk")
+st.markdown("Enter employee details to predict if they're at risk of leaving:")
 
 col1, col2, col3 = st.columns(3)
+
 with col1:
-    dept_filter = st.selectbox("Department", ['All'] + list(df['Department'].unique()))
+    age = st.slider("Age", 18, 65, 35)
+    monthly_income = st.number_input("Monthly Income ($)", 1000, 20000, 5000)
+    years_at_company = st.slider("Years at Company", 0, 40, 5)
+    distance_from_home = st.slider("Distance from Home (miles)", 1, 30, 10)
+
 with col2:
-    job_filter = st.selectbox("Job Role", ['All'] + list(df['JobRole'].unique()))
+    job_satisfaction = st.selectbox("Job Satisfaction", [1, 2, 3, 4], index=2)
+    work_life_balance = st.selectbox("Work-Life Balance", [1, 2, 3, 4], index=2)
+    overtime = st.selectbox("Works Overtime?", ["No", "Yes"])
+    department = st.selectbox("Department", ["Sales", "Research & Development", "Human Resources"])
+
 with col3:
-    overtime_filter = st.selectbox("OverTime", ['All', 'Yes', 'No'])
+    education = st.selectbox("Education Level", [1, 2, 3, 4, 5], index=2)
+    num_companies_worked = st.slider("Companies Worked", 0, 10, 2)
+    total_working_years = st.slider("Total Working Years", 0, 40, 10)
+    environment_satisfaction = st.selectbox("Environment Satisfaction", [1, 2, 3, 4], index=2)
 
-filtered_df = df.copy()
-if dept_filter != 'All':
-    filtered_df = filtered_df[filtered_df['Department'] == dept_filter]
-if job_filter != 'All':
-    filtered_df = filtered_df[filtered_df['JobRole'] == job_filter]
-if overtime_filter != 'All':
-    filtered_df = filtered_df[filtered_df['OverTime'] == overtime_filter]
-
-col1, col2, col3 = st.columns(3)
-filtered_attrition = len(filtered_df[filtered_df['Attrition'] == 'Yes']) / len(filtered_df) * 100 if len(filtered_df) > 0 else 0
-col1.metric("Filtered Employees", len(filtered_df))
-col2.metric("Filtered Attrition Rate", f"{filtered_attrition:.1f}%")
-col3.metric("Avg Monthly Income", f"${filtered_df['MonthlyIncome'].mean():,.0f}")
-
-# Business Impact
-st.markdown("---")
-st.subheader("💰 Business Impact")
-
-col1, col2 = st.columns(2)
-
-with col1:
-    st.markdown("**Cost Assumptions:**")
-    st.markdown("- Average replacement cost: **$50,000** per employee")
-    st.markdown("- Based on recruiting, training, and lost productivity")
-
-with col2:
-    baseline_missed = total_leavers - baseline_metrics['caught']
-    optimized_missed = total_leavers - optimized_metrics['caught']
-    baseline_cost = baseline_missed * 50000
-    optimized_cost = optimized_missed * 50000
-    savings = baseline_cost - optimized_cost
+if st.button("🔍 Predict Attrition Risk", type="primary"):
+    sample_data = {
+        'Age': age, 'BusinessTravel': 1, 'DailyRate': 800,
+        'Department': ['Human Resources', 'Research & Development', 'Sales'].index(department),
+        'DistanceFromHome': distance_from_home, 'Education': education, 'EducationField': 2,
+        'EnvironmentSatisfaction': environment_satisfaction, 'Gender': 1, 'HourlyRate': 65,
+        'JobInvolvement': 3, 'JobLevel': 2, 'JobRole': 7, 'JobSatisfaction': job_satisfaction,
+        'MaritalStatus': 1, 'MonthlyIncome': monthly_income, 'MonthlyRate': 14000,
+        'NumCompaniesWorked': num_companies_worked, 'OverTime': 1 if overtime == "Yes" else 0,
+        'PercentSalaryHike': 14, 'PerformanceRating': 3, 'RelationshipSatisfaction': 3,
+        'StockOptionLevel': 1, 'TotalWorkingYears': total_working_years, 'TrainingTimesLastYear': 3,
+        'WorkLifeBalance': work_life_balance, 'YearsAtCompany': years_at_company,
+        'YearsInCurrentRole': min(years_at_company, 5), 'YearsSinceLastPromotion': min(years_at_company, 3),
+        'YearsWithCurrManager': min(years_at_company, 4)
+    }
     
-    st.markdown("**Annual Savings with Optimized Model:**")
-    st.markdown(f"- Baseline misses: **{baseline_missed}** employees → **${baseline_cost:,}** lost")
-    st.markdown(f"- Optimized misses: **{optimized_missed}** employees → **${optimized_cost:,}** lost")
-    st.markdown(f"- **Potential savings: ${savings:,}** 🎉")
+    sample_df = pd.DataFrame([sample_data])
+    probability = model.predict_proba(sample_df)[0][1]
+    
+    st.markdown("---")
+    
+    if probability >= 0.20:
+        st.error(f"⚠️ **HIGH RISK** - {probability*100:.1f}% chance of leaving!")
+        st.markdown("**Actions:** Schedule 1-on-1, review compensation, discuss growth opportunities")
+    else:
+        st.success(f"✅ **LOW RISK** - {probability*100:.1f}% chance of leaving")
+        st.markdown("**This employee appears satisfied. Continue regular engagement.**")
+    
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number", value=probability*100,
+        title={'text': "Attrition Risk (%)"},
+        gauge={
+            'axis': {'range': [0, 100]},
+            'bar': {'color': "darkred" if probability >= 0.20 else "green"},
+            'steps': [
+                {'range': [0, 20], 'color': "lightgreen"},
+                {'range': [20, 50], 'color': "yellow"},
+                {'range': [50, 100], 'color': "lightcoral"}
+            ],
+            'threshold': {'line': {'color': "red", 'width': 4}, 'thickness': 0.75, 'value': 20}
+        }
+    ))
+    fig.update_layout(height=300)
+    st.plotly_chart(fig, use_container_width=True)
 
 # Footer
 st.markdown("---")
 st.markdown(
     "<div style='text-align: center; color: gray;'>"
     "<p>Built with ❤️ using Azure ML SDK v2 | Streamlit | Plotly</p>"
-    "<p>TalentRetain ML Platform - Zalak Patel</p>"
-    "</div>",
+    "<p>TalentRetain ML Platform - Zalak Patel</p></div>",
     unsafe_allow_html=True
 )
